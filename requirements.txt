@@ -1,3 +1,2 @@
-flet>=1.1.4
-flet-desktop>=1.1.4
+streamlit>=1.35.0
 qrcode[pil]>=8.2

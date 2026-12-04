@@ -1,11 +1,10 @@
 # QR Studio
 
-A Material 3 Expressive link-to-QR Code generator built with Python, **Flet**, and **qrcode**.
+A link-to-QR Code generator built with Python, **Streamlit**, and **qrcode**.
 
 ## Features
-- Material 3 Expressive UI with dynamic theme seed switching (Indigo, Coral, Mint, Berry) and Light/Dark mode
-- Styled QR module shapes: Rounded, Dots, Gapped, and Classic Square
-- Solid and radial-gradient QR color palettes
+- Styled QR module shapes: Rounded, Dots, Gapped, and Classic
+- Solid and radial-gradient QR color palettes (Classic, Indigo, Teal, Berry)
 - Configurable error correction (`M`, `Q`, `H`)
 - Export QR codes as PNG
 
@@ -15,5 +14,5 @@ A Material 3 Expressive link-to-QR Code generator built with Python, **Flet**, a
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python app.py
+streamlit run app.py
 ```
