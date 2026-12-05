@@ -1,12 +1,12 @@
-# QR Studio
+# QR Link
 
-A link-to-QR Code generator built with Python, **Streamlit**, and **qrcode**.
+A clean, simple Link-to-QR Code generator with an **Android 16 / 17 Material 3 Expressive** UI built using Python, **Flet**, and **qrcode**.
 
 ## Features
-- Styled QR module shapes: Rounded, Dots, Gapped, and Classic
-- Solid and radial-gradient QR color palettes (Classic, Indigo, Teal, Berry)
-- Configurable error correction (`M`, `Q`, `H`)
-- Export QR codes as PNG
+- Material 3 Expressive UI: tonal color blocking, bold display typography, mixed squircle/pill shapes, springy QR pop animation, and a floating bottom action dock
+- Dynamic Material You theme seeds (Iris, Coral, Sage, Plum) + Light/Dark mode
+- Clean, classic black-on-white QR code output
+- Export QR code as PNG
 
 ## Setup & Run
 
@@ -14,5 +14,5 @@ A link-to-QR Code generator built with Python, **Streamlit**, and **qrcode**.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-streamlit run app.py
+python app.py
 ```

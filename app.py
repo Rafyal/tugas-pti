@@ -1,153 +1,346 @@
-"""QR Code Studio built with Streamlit and python-qrcode."""
+"""Material 3 Expressive (Android 16/17 style) Link-to-QR app."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 from dataclasses import dataclass
-from typing import Callable
 
+import flet as ft
 import qrcode
-import streamlit as st
-from PIL import ImageColor
-from qrcode.image.styledpil import StyledPilImage
-from qrcode.image.styles.colormasks import (
-    RadialGradiantColorMask,
-    SolidFillColorMask,
-)
-from qrcode.image.styles.moduledrawers import (
-    CircleModuleDrawer,
-    GappedSquareModuleDrawer,
-    RoundedModuleDrawer,
-    SquareModuleDrawer,
-)
 
 
 @dataclass(frozen=True)
-class QrColorPreset:
+class ThemeSeed:
     name: str
-    fg: str
-    bg: str
-    gradient_edge: str | None = None
+    seed: str
+    swatch: str
 
 
-QR_COLOR_PRESETS = [
-    QrColorPreset("Classic", "#111827", "#FFFFFF"),
-    QrColorPreset("Indigo", "#312E81", "#EEF2FF", "#6366F1"),
-    QrColorPreset("Teal", "#134E4A", "#F0FDFA", "#14B8A6"),
-    QrColorPreset("Berry", "#831843", "#FDF2F8", "#EC4899"),
+THEME_SEEDS = [
+    ThemeSeed("Iris", ft.Colors.INDIGO, "#5B5CE6"),
+    ThemeSeed("Coral", ft.Colors.DEEP_ORANGE, "#FF5722"),
+    ThemeSeed("Sage", ft.Colors.TEAL, "#0D9488"),
+    ThemeSeed("Plum", ft.Colors.PURPLE, "#9333EA"),
 ]
 
-MODULE_DRAWERS: dict[str, Callable[[], object]] = {
-    "Rounded": RoundedModuleDrawer,
-    "Dots": CircleModuleDrawer,
-    "Gapped": GappedSquareModuleDrawer,
-    "Classic": SquareModuleDrawer,
-}
 
-ERROR_LEVELS = {
-    "M · 15%": qrcode.constants.ERROR_CORRECT_M,
-    "Q · 25%": qrcode.constants.ERROR_CORRECT_Q,
-    "H · 30%": qrcode.constants.ERROR_CORRECT_H,
-}
-
-
-def generate_qr_png(
-    url: str,
-    module_style: str = "Rounded",
-    color_preset: QrColorPreset = QR_COLOR_PRESETS[0],
-    error_level: str = "H · 30%",
-) -> bytes:
-    """Generate a styled PNG QR code and return its raw bytes."""
+def make_simple_qr_png(link: str) -> bytes:
+    """Generate a clean, classic black-on-white QR code PNG."""
     qr = qrcode.QRCode(
         version=None,
-        error_correction=ERROR_LEVELS.get(error_level, qrcode.constants.ERROR_CORRECT_H),
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
         box_size=12,
-        border=3,
+        border=2,
     )
-    qr.add_data(url)
+    qr.add_data(link)
     qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
 
-    fg_rgb = ImageColor.getrgb(color_preset.fg)
-    bg_rgb = ImageColor.getrgb(color_preset.bg)
-    if color_preset.gradient_edge:
-        edge_rgb = ImageColor.getrgb(color_preset.gradient_edge)
-        color_mask = RadialGradiantColorMask(
-            back_color=bg_rgb,
-            center_color=fg_rgb,
-            edge_color=edge_rgb,
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def main(page: ft.Page) -> None:
+    page.title = "QR Link"
+    page.window.width = 440
+    page.window.height = 800
+    page.window.min_width = 380
+    page.window.min_height = 680
+    page.padding = 20
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.theme = ft.Theme(color_scheme_seed=THEME_SEEDS[0].seed, use_material3=True)
+    page.dark_theme = ft.Theme(color_scheme_seed=THEME_SEEDS[0].seed, use_material3=True)
+    page.bgcolor = ft.Colors.SURFACE
+
+    state = {
+        "link": "https://android.com",
+        "png_bytes": make_simple_qr_png("https://android.com"),
+    }
+
+    file_picker = ft.FilePicker()
+
+    def show_toast(msg: str) -> None:
+        page.show_dialog(
+            ft.SnackBar(
+                content=ft.Text(msg, weight=ft.FontWeight.W_600),
+                behavior=ft.SnackBarBehavior.FLOATING,
+                shape=ft.RoundedRectangleBorder(radius=999),
+                duration=2000,
+            )
         )
-    else:
-        color_mask = SolidFillColorMask(back_color=bg_rgb, front_color=fg_rgb)
 
-    drawer_cls = MODULE_DRAWERS.get(module_style, RoundedModuleDrawer)
-    img = qr.make_image(
-        image_factory=StyledPilImage,
-        module_drawer=drawer_cls(),
-        color_mask=color_mask,
+    qr_image = ft.Image(
+        src=state["png_bytes"],
+        width=220,
+        height=220,
+        fit=ft.BoxFit.CONTAIN,
+        border_radius=20,
     )
 
-    buffer = io.BytesIO()
-    img.save(buffer, format="PNG")
-    return buffer.getvalue()
+    qr_frame = ft.Container(
+        padding=18,
+        border_radius=30,
+        bgcolor=ft.Colors.WHITE,
+        scale=1.0,
+        animate_scale=ft.Animation(320, ft.AnimationCurve.EASE_OUT_BACK),
+        shadow=ft.BoxShadow(
+            blur_radius=28,
+            spread_radius=0,
+            color=ft.Colors.with_opacity(0.10, ft.Colors.BLACK),
+            offset=ft.Offset(0, 10),
+        ),
+        content=qr_image,
+    )
 
+    link_pill_text = ft.Text(
+        state["link"],
+        size=12,
+        weight=ft.FontWeight.W_600,
+        max_lines=1,
+        overflow=ft.TextOverflow.ELLIPSIS,
+        color=ft.Colors.ON_PRIMARY_CONTAINER,
+    )
 
-def main() -> None:
-    st.set_page_config(page_title="QR Studio", page_icon="📱", layout="centered")
+    async def bounce_qr() -> None:
+        qr_frame.scale = 0.94
+        page.update()
+        await asyncio.sleep(0.08)
+        qr_frame.scale = 1.0
+        page.update()
 
-    st.title("QR Studio")
-    st.caption("Link-to-QR Code generator with custom module shapes, palettes, and PNG export.")
-
-    left_col, right_col = st.columns([3, 2], gap="large")
-
-    with left_col:
-        url = st.text_input(
-            "Destination Link or Text",
-            value="https://streamlit.io",
-            placeholder="https://example.com",
-        )
-        module_style = st.radio(
-            "Module Shape",
-            options=list(MODULE_DRAWERS.keys()),
-            horizontal=True,
-        )
-        preset_names = [preset.name for preset in QR_COLOR_PRESETS]
-        selected_palette = st.radio(
-            "Palette",
-            options=preset_names,
-            index=1,
-            horizontal=True,
-        )
-        error_level = st.radio(
-            "Error Correction",
-            options=list(ERROR_LEVELS.keys()),
-            index=2,
-            horizontal=True,
-        )
-
-    color_preset = next(p for p in QR_COLOR_PRESETS if p.name == selected_palette)
-
-    with right_col:
-        cleaned_url = url.strip()
-        if not cleaned_url:
-            st.warning("Enter a link or text to encode.")
+    def generate_qr(_: object = None) -> None:
+        raw = (link_input.value or "").strip()
+        if not raw:
+            link_input.error_text = "Paste or type a link first"
+            page.update()
             return
 
-        png_bytes = generate_qr_png(
-            url=cleaned_url,
-            module_style=module_style,
-            color_preset=color_preset,
-            error_level=error_level,
+        link_input.error_text = None
+        state["link"] = raw
+        state["png_bytes"] = make_simple_qr_png(raw)
+        qr_image.src = state["png_bytes"]
+        link_pill_text.value = raw
+        page.run_task(bounce_qr)
+
+    def clear_link(_: ft.ControlEvent) -> None:
+        link_input.value = ""
+        link_input.error_text = None
+        link_input.focus()
+        page.update()
+
+    async def save_qr(_: ft.ControlEvent) -> None:
+        if not state["png_bytes"]:
+            return
+        path = await file_picker.save_file(
+            dialog_title="Save QR Code",
+            file_name="qr-link.png",
+            allowed_extensions=["png"],
+            src_bytes=state["png_bytes"],
         )
-        st.image(png_bytes, caption=cleaned_url, use_container_width=True)
-        st.download_button(
-            label="Download PNG",
-            data=png_bytes,
-            file_name="qr-code.png",
-            mime="image/png",
-            type="primary",
-            use_container_width=True,
+        if path:
+            show_toast("Saved QR PNG")
+
+    def toggle_theme_mode(e: ft.ControlEvent) -> None:
+        is_dark = page.theme_mode == ft.ThemeMode.DARK
+        page.theme_mode = ft.ThemeMode.LIGHT if is_dark else ft.ThemeMode.DARK
+        e.control.icon = (
+            ft.Icons.DARK_MODE_ROUNDED if is_dark else ft.Icons.LIGHT_MODE_ROUNDED
         )
+        page.update()
+
+    def apply_seed(seed: ThemeSeed):
+        def handler(_: ft.ControlEvent) -> None:
+            page.theme = ft.Theme(color_scheme_seed=seed.seed, use_material3=True)
+            page.dark_theme = ft.Theme(color_scheme_seed=seed.seed, use_material3=True)
+            page.update()
+            show_toast(f"{seed.name} theme")
+
+        return handler
+
+    seed_dots = [
+        ft.Container(
+            width=22,
+            height=22,
+            border_radius=11,
+            bgcolor=s.swatch,
+            tooltip=s.name,
+            ink=True,
+            on_click=apply_seed(s),
+        )
+        for s in THEME_SEEDS
+    ]
+
+    top_bar = ft.Row(
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[
+            ft.Container(
+                padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                border_radius=999,
+                bgcolor=ft.Colors.TERTIARY_CONTAINER,
+                content=ft.Row(
+                    spacing=6,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Icon(
+                            ft.Icons.QR_CODE_2_ROUNDED,
+                            size=16,
+                            color=ft.Colors.ON_TERTIARY_CONTAINER,
+                        ),
+                        ft.Text(
+                            "LINK → QR",
+                            size=11,
+                            weight=ft.FontWeight.W_800,
+                            color=ft.Colors.ON_TERTIARY_CONTAINER,
+                        ),
+                    ],
+                ),
+            ),
+            ft.Container(
+                padding=ft.Padding.symmetric(horizontal=10, vertical=4),
+                border_radius=999,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+                content=ft.Row(
+                    spacing=6,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        *seed_dots,
+                        ft.IconButton(
+                            icon=ft.Icons.DARK_MODE_ROUNDED,
+                            icon_size=18,
+                            tooltip="Light / Dark",
+                            on_click=toggle_theme_mode,
+                        ),
+                    ],
+                ),
+            ),
+        ],
+    )
+
+    hero_title = ft.Column(
+        spacing=2,
+        controls=[
+            ft.Text(
+                "Create",
+                size=34,
+                weight=ft.FontWeight.W_900,
+                height=1.05,
+                color=ft.Colors.ON_SURFACE,
+            ),
+            ft.Text(
+                "QR Code",
+                size=34,
+                weight=ft.FontWeight.W_900,
+                height=1.05,
+                color=ft.Colors.PRIMARY,
+            ),
+        ],
+    )
+
+    qr_stage = ft.Container(
+        expand=True,
+        padding=22,
+        border_radius=36,
+        bgcolor=ft.Colors.PRIMARY_CONTAINER,
+        alignment=ft.Alignment.CENTER,
+        content=ft.Column(
+            spacing=16,
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                qr_frame,
+                ft.Container(
+                    padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+                    border_radius=999,
+                    bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.ON_PRIMARY_CONTAINER),
+                    content=link_pill_text,
+                ),
+            ],
+        ),
+    )
+
+    link_input = ft.TextField(
+        hint_text="Paste your link here...",
+        value=state["link"],
+        prefix_icon=ft.Icons.LINK_ROUNDED,
+        border_radius=24,
+        filled=True,
+        border=ft.NoInputBorder(),
+        text_size=15,
+        content_padding=ft.Padding.symmetric(horizontal=16, vertical=16),
+        on_submit=generate_qr,
+    )
+
+    input_sheet = ft.Container(
+        padding=10,
+        border_radius=30,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        content=link_input,
+    )
+
+    floating_dock = ft.Container(
+        padding=8,
+        border_radius=999,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        shadow=ft.BoxShadow(
+            blur_radius=20,
+            spread_radius=0,
+            color=ft.Colors.with_opacity(0.08, ft.Colors.BLACK),
+            offset=ft.Offset(0, 6),
+        ),
+        content=ft.Row(
+            spacing=8,
+            controls=[
+                ft.FilledButton(
+                    content="Generate",
+                    icon=ft.Icons.AUTO_AWESOME_ROUNDED,
+                    height=54,
+                    expand=True,
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=999),
+                    ),
+                    on_click=generate_qr,
+                ),
+                ft.FilledTonalIconButton(
+                    icon=ft.Icons.DOWNLOAD_ROUNDED,
+                    tooltip="Save PNG",
+                    width=54,
+                    height=54,
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=20),
+                    ),
+                    on_click=save_qr,
+                ),
+                ft.IconButton(
+                    icon=ft.Icons.CLOSE_ROUNDED,
+                    tooltip="Clear link",
+                    width=54,
+                    height=54,
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=20),
+                    ),
+                    on_click=clear_link,
+                ),
+            ],
+        ),
+    )
+
+    page.add(
+        ft.Column(
+            expand=True,
+            spacing=16,
+            controls=[
+                top_bar,
+                hero_title,
+                qr_stage,
+                input_sheet,
+                floating_dock,
+            ],
+        )
+    )
 
 
 if __name__ == "__main__":
-    main()
+    ft.run(main)
